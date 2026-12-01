@@ -239,6 +239,11 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
           <input type="date" id="dataPgto">
           <div class="hint">Aparece no resumo.</div>
         </div>
+        <div>
+          <label class="f" for="usoAtr">Valor dos atrasados usado no pagamento (opcional)</label>
+          <input type="text" id="usoAtr" inputmode="numeric" value="0,00">
+          <div class="hint">Em branco, segue a regra: o cliente fica com 01 benefício e o resto paga os honorários. Preencha só se foi combinado outro valor.</div>
+        </div>
       </div>
     </div>
   </div>
@@ -261,9 +266,9 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
     <label class="check"><input type="checkbox" id="entradaPaga"> <span>A entrada já foi paga no ato da contratação.<br><span class="hint">Se não marcar, a entrada é somada ao que o cliente paga no final.</span></span></label>
     <div class="grid" style="margin-top:16px">
       <div>
-        <label class="f" for="aVista">Valor que o cliente paga à vista (opcional)</label>
+        <label class="f" for="aVista">Dinheiro extra pago à vista pelo cliente (opcional)</label>
         <input type="text" id="aVista" inputmode="numeric" value="0,00">
-        <div class="hint" id="hintAVista">Se o cliente quiser dar um valor agora, ele abate do saldo e só o restante é parcelado.</div>
+        <div class="hint" id="hintAVista">Valor que o cliente paga do próprio bolso, além do que sai dos atrasados. Abate do saldo e só o restante é parcelado.</div>
       </div>
     </div>
   </div>
@@ -378,12 +383,16 @@ function calcPeriodo(ini, fim, valorDoMes, com13){
 /* ---------- pagamento no final ----------
    Cliente fica com pelo menos 01 benefício dos atrasados; o resto paga os honorários;
    saldo em parcelas de no máximo 50% do benefício, última parcela com o resto. */
-function planoFinal(devido, atrasados, beneficio, revisao=false, aVista=0){
+function planoFinal(devido, atrasados, beneficio, revisao=false, aVista=0, usoAtr=0){
   // Revisão: o cliente já recebe o benefício, então usa as diferenças atrasadas inteiras
   // e a diferença mensal integral para pagar (sem reserva e sem o limite de 50%).
   const guarda=revisao?0:beneficio;
-  const reserva=round(Math.min(atrasados,guarda));
-  const disponivel=round(Math.max(atrasados-guarda,0));
+  let reserva=round(Math.min(atrasados,guarda));
+  let disponivel=round(Math.max(atrasados-guarda,0));
+  if(usoAtr>0){ // valor combinado fora da regra
+    disponivel=round(Math.min(usoAtr,atrasados));
+    reserva=round(atrasados-disponivel);
+  }
   if(disponivel>=devido){
     return {pagoAtrasados:round(devido), clienteFica:round(atrasados-devido), saldo:0, teto:0, parcelas:[], aVista:0, saldoAntes:0};
   }
@@ -513,7 +522,8 @@ function renderBeneficioOuRevisao(servico){
   const entradaPaga=$("entradaPaga").checked;
   const devido=round(total-(entradaPaga?entrada:0));
   const aVistaIn=parseCur($("aVista").value);
-  const p=planoFinal(devido,atrasados,beneficio,servico==="revisao",aVistaIn);
+  const usoAtrIn = judicial?0:parseCur($("usoAtr").value);
+  const p=planoFinal(devido,atrasados,beneficio,servico==="revisao",aVistaIn,usoAtrIn);
   const avTxt = p.aVista>0?`${money(p.aVista)} à vista`:"";
   const pagas=judicial?Math.min(pagasIn,p.parcelas.length):0;
   const pagoParc=round(p.parcelas.slice(0,pagas).reduce((a,v)=>a+v,0));
@@ -552,6 +562,11 @@ function renderBeneficioOuRevisao(servico){
 
   const pres=avisoPrescricao(at);
   if(pres) html+=`<div class="note warn">${pres}</div>`;
+  if(usoAtrIn>0){
+    const regra=round(Math.max(atrasados-(servico==="revisao"?0:beneficio),0));
+    if(usoAtrIn>atrasados) html+=`<div class="note warn">O valor usado (${money(usoAtrIn)}) é maior que ${osAtr}. Foi considerado só ${money(atrasados)}.</div>`;
+    if(Math.abs(Math.min(usoAtrIn,atrasados)-regra)>0.004) html+=`<div class="note warn">Fora da regra da Tabela: pela regra, sairiam ${money(Math.min(regra,devido))} ${dosAtr} e o cliente ficaria com ${money(round(atrasados-Math.min(regra,devido)))}. Valor diferente só com autorização do Adonis Lima.</div>`;
+  }
   if(aVistaIn>0 && p.saldoAntes<=0) html+=`<div class="note warn">${OsAtr} já cobrem tudo, então o valor à vista não foi usado.</div>`;
   else if(aVistaIn>p.aVista) html+=`<div class="note warn">O valor à vista informado (${money(aVistaIn)}) é maior que o saldo. Foi considerado só o saldo, ${money(p.aVista)}.</div>`;
   if(servico==="beneficio" && radio("tipoValor")==="rmi" && at.modo==="periodo" && at.ini.y<at.fim.y)
@@ -628,7 +643,7 @@ function renderBeneficioOuRevisao(servico){
     if(p.pagoAtrasados>0) pg.push(`Pago com ${osAtr}: ${money(p.pagoAtrasados)}${servico==="revisao"?" (as diferenças vão inteiras para o pagamento)":` (o cliente fica com ${money(p.clienteFica)})`}.`);
     else if(atrasados>0 && servico!=="revisao") pg.push(`${OsAtr} (${money(atrasados)}) não chegam a 01 benefício e ficam com o cliente.`);
   }
-  if(p.aVista>0) pg.push(`Entrada de ${money(p.aVista)}`);
+  if(p.aVista>0) pg.push(judicial?`Entrada de ${money(p.aVista)}`:`Valor extra pago pelo cliente (além ${dosAtr}): ${money(p.aVista)}`);
   if(p.parcelas.length) pg.push(`Restante (${money(p.saldo)}): ${parcelasX(p.parcelas)}${judicial?", por mês a partir da implantação. O que faltar é quitado de uma vez quando sair a RPV ou o precatório.":""}`);
   else if(p.aVista>0) pg.push("Quitado, sem parcelas.");
   if(!pg.length) pg.push(`Pago de uma vez com ${osAtr}: ${money(devido)}. O cliente fica com ${money(p.clienteFica)}.`);
@@ -739,6 +754,7 @@ function ajustarTela(){
   const porPeriodo=radio("modo")==="periodo";
   $("boxPeriodo").classList.toggle("hide",!porPeriodo);
   $("boxValor").classList.toggle("hide",porPeriodo);
+  $("usoAtr").closest("div").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   $("btn120").classList.toggle("hide",s!=="maternidade");
   const trinta=(s==="maternidade"||s==="doenca");
   $("tituloAtrasados").textContent = s==="revisao"?"Diferenças atrasadas": trinta?"Valores recebidos":"Atrasados";
@@ -795,7 +811,7 @@ function copiarResumo(){
 /* ---------- eventos ---------- */
 $("addOutro").addEventListener("click",()=>addOutro());
 $("parcPagas").addEventListener("input",()=>{ $("parcPagas").value=onlyDigits($("parcPagas").value).slice(0,3)||""; render(); });
-["smAtual","rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista"].forEach(id=>{
+["smAtual","rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>{
   const el=$(id);
   el.addEventListener("input",()=>{ el.value=fmtInput(el.value); render(); });
   el.addEventListener("focus",()=>{ if(parseCur(el.value)===0) el.select(); });
@@ -807,7 +823,7 @@ $("btn120").addEventListener("click",()=>{
   $("dataFim").value=d.toISOString().slice(0,10); render();
 });
 $("reset").addEventListener("click",()=>{
-  ["rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista"].forEach(id=>$(id).value="0,00");
+  ["rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>$(id).value="0,00");
   $("dataIni").value=""; $("dataFim").value=""; $("dataPgto").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
   $("com13").checked=true; $("entradaPaga").checked=false; $("curatelaResultado").checked=false;
   document.querySelector('input[name="tipoValor"][value="sm"]').checked=true;
