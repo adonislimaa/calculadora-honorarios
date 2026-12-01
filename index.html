@@ -640,7 +640,7 @@ function renderBeneficioOuRevisao(servico){
   const pg=[];
   if(entradaPaga) pg.push(`Entrada de ${money(entrada)} já paga no ato da contratação.`);
   if(!judicial){
-    if(p.pagoAtrasados>0) pg.push(`Pago com ${osAtr}: ${money(p.pagoAtrasados)}${servico==="revisao"?" (as diferenças vão inteiras para o pagamento)":` (o cliente fica com ${money(p.clienteFica)})`}.`);
+    if(p.pagoAtrasados>0) pg.push(`Entrada paga com ${osAtr}: ${money(p.pagoAtrasados)}${servico==="revisao"?" (as diferenças vão inteiras para o pagamento)":` (o cliente fica com ${money(p.clienteFica)})`}.`);
     else if(atrasados>0 && servico!=="revisao") pg.push(`${OsAtr} (${money(atrasados)}) não chegam a 01 benefício e ficam com o cliente.`);
   }
   if(p.aVista>0) pg.push(judicial?`Entrada de ${money(p.aVista)}`:`Valor extra pago pelo cliente (além ${dosAtr}): ${money(p.aVista)}`);
