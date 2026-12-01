@@ -266,7 +266,7 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
     <label class="check"><input type="checkbox" id="entradaPaga"> <span>Os honorários iniciais já foram pagos no ato da contratação.<br><span class="hint">Se não marcar, eles são somados ao que o cliente paga no final.</span></span></label>
     <div class="grid" style="margin-top:16px">
       <div>
-        <label class="f" for="aVista">Valor pago à vista pelo cliente (opcional)</label>
+        <label class="f" for="aVista">Valor de entrada para o parcelamento (opcional)</label>
         <input type="text" id="aVista" inputmode="numeric" value="0,00">
         <div class="hint" id="hintAVista">Se o cliente quiser dar um valor agora, ele abate do saldo e só o restante é parcelado até sair a RPV ou o precatório.</div>
       </div>
@@ -524,7 +524,7 @@ function renderBeneficioOuRevisao(servico){
   const aVistaIn=judicial?parseCur($("aVista").value):0;
   const usoAtrIn = judicial?0:parseCur($("usoAtr").value);
   const p=planoFinal(devido,atrasados,beneficio,servico==="revisao",aVistaIn,usoAtrIn);
-  const avTxt = p.aVista>0?`${money(p.aVista)} à vista`:"";
+  const avTxt = p.aVista>0?`${money(p.aVista)} de entrada`:"";
   const pagas=judicial?Math.min(pagasIn,p.parcelas.length):0;
   const pagoParc=round(p.parcelas.slice(0,pagas).reduce((a,v)=>a+v,0));
   const saldoJud=round(devido-p.aVista-pagoParc);
@@ -545,7 +545,7 @@ function renderBeneficioOuRevisao(servico){
   const jaPagoJud = judicial ? round(p.aVista+pagoParc+(entradaPaga?entrada:0)) : 0;
   const partesPago=[];
   if(judicial && entradaPaga) partesPago.push("honorários iniciais no ato");
-  if(judicial && p.aVista>0) partesPago.push("à vista");
+  if(judicial && p.aVista>0) partesPago.push("entrada");
   if(judicial && pagas>0) partesPago.push(`${pad2(pagas)} parcela${pagas>1?"s":""}`);
   const heroJud = judicial && jaPagoJud>0;
   let html=(heroJud
@@ -567,8 +567,8 @@ function renderBeneficioOuRevisao(servico){
     if(usoAtrIn>atrasados) html+=`<div class="note warn">O valor usado (${money(usoAtrIn)}) é maior que ${osAtr}. Foi considerado só ${money(atrasados)}.</div>`;
     if(Math.abs(Math.min(usoAtrIn,atrasados)-regra)>0.004) html+=`<div class="note warn">Fora da regra da Tabela: pela regra, sairiam ${money(Math.min(regra,devido))} ${dosAtr} e o cliente ficaria com ${money(round(atrasados-Math.min(regra,devido)))}. Valor diferente só com autorização do Adonis Lima.</div>`;
   }
-  if(aVistaIn>0 && p.saldoAntes<=0) html+=`<div class="note warn">${OsAtr} já cobrem tudo, então o valor à vista não foi usado.</div>`;
-  else if(aVistaIn>p.aVista) html+=`<div class="note warn">O valor à vista informado (${money(aVistaIn)}) é maior que o saldo. Foi considerado só o saldo, ${money(p.aVista)}.</div>`;
+  if(aVistaIn>0 && p.saldoAntes<=0) html+=`<div class="note warn">${OsAtr} já cobrem tudo, então o valor de entrada não foi usado.</div>`;
+  else if(aVistaIn>p.aVista) html+=`<div class="note warn">O valor de entrada informado (${money(aVistaIn)}) é maior que o saldo. Foi considerado só o saldo, ${money(p.aVista)}.</div>`;
   if(servico==="beneficio" && radio("tipoValor")==="rmi" && at.modo==="periodo" && at.ini.y<at.fim.y)
     html+=`<div class="note warn">O período passa de um ano para outro e os reajustes anuais do INSS não estão incluídos: todos os meses usam a RMI. Para o valor exato, use "Valor pago pelo INSS".</div>`;
 
@@ -585,7 +585,7 @@ function renderBeneficioOuRevisao(servico){
     <tr class="tot"><td>${judicial?"Total a cobrar do cliente":"Total dos honorários"}</td><td class="r">${money(total)}</td></tr>
     ${judicial?`<tr><td>30% ${dosAtr}</td><td class="r">descontados na RPV ou no precatório</td></tr>`:""}
     ${judicial
-      ? (jaPagoJud>0 ? `${entradaPaga?`<tr><td>(−) Honorários iniciais pagos no ato</td><td class="r">${money(entrada)}</td></tr>`:""}${p.aVista>0?`<tr><td>(−) Pago à vista</td><td class="r">${money(p.aVista)}</td></tr>`:""}${pagas>0?`<tr><td>(−) ${pad2(pagas)} parcela${pagas>1?"s":""} paga${pagas>1?"s":""}</td><td class="r">${money(pagoParc)}</td></tr>`:""}<tr class="tot"><td>Falta pagar</td><td class="r">${money(saldoJud)}</td></tr>` : "")
+      ? (jaPagoJud>0 ? `${entradaPaga?`<tr><td>(−) Honorários iniciais pagos no ato</td><td class="r">${money(entrada)}</td></tr>`:""}${p.aVista>0?`<tr><td>(−) Entrada do parcelamento</td><td class="r">${money(p.aVista)}</td></tr>`:""}${pagas>0?`<tr><td>(−) ${pad2(pagas)} parcela${pagas>1?"s":""} paga${pagas>1?"s":""}</td><td class="r">${money(pagoParc)}</td></tr>`:""}<tr class="tot"><td>Falta pagar</td><td class="r">${money(saldoJud)}</td></tr>` : "")
       : (entradaPaga?`<tr><td>A pagar no final (total menos os honorários iniciais já pagos)</td><td class="r">${money(devido)}</td></tr>`:"")}
     </tbody></table></div>`;
 
@@ -593,7 +593,7 @@ function renderBeneficioOuRevisao(servico){
   html+=`<h3 style="margin-top:22px">${judicial?"Pagamento":"Pagamento no final"}</h3>`;
   if(judicial){
     html+=`<div class="note info">Os 30% ${dosAtr} vêm descontados pela Justiça na RPV ou no precatório. A partir da implantação, o cliente paga ${entradaPaga?"":"os honorários iniciais e "}${servico==="revisao"?"as 04 diferenças":"os 04 benefícios"} em parcelas mensais de no máximo ${money(p.teto)} (${baseLim}). Quando sair a RPV ou o precatório, quita de uma vez o saldo que faltar.</div>`;
-    if(p.aVista>0) html+=`<div class="note ok">O cliente paga ${money(p.aVista)} à vista. ${p.saldo>0?`O restante, ${money(p.saldo)}, vai para as parcelas mensais.`:"Com isso, quita tudo e não há parcelas."}</div>`;
+    if(p.aVista>0) html+=`<div class="note ok">O cliente dá ${money(p.aVista)} de entrada. ${p.saldo>0?`O restante, ${money(p.saldo)}, vai para as parcelas mensais.`:"Com isso, quita tudo e não há parcelas."}</div>`;
     if(p.parcelas.length){
       const rest=p.parcelas.length-pagas;
       html+=`<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Parcela</th><th>Situação</th><th class="r">Valor</th></tr></thead><tbody>
@@ -758,7 +758,7 @@ function ajustarTela(){
   $("usoAtr").closest("div").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   // na administrativa o pagamento sai sempre dos atrasados: o campo de dinheiro extra só aparece na judicial
   $("aVista").closest("div").classList.toggle("hide",!jud);
-  $("nEntradaTxt").textContent = jud?"Honorários iniciais e valor à vista":"Honorários iniciais";
+  $("nEntradaTxt").textContent = jud?"Honorários iniciais e entrada":"Honorários iniciais";
   $("btn120").classList.toggle("hide",s!=="maternidade");
   const trinta=(s==="maternidade"||s==="doenca");
   $("tituloAtrasados").textContent = s==="revisao"?"Diferenças atrasadas": trinta?"Valores recebidos":"Atrasados";
