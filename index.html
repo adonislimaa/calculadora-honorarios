@@ -242,7 +242,7 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
         <div>
           <label class="f" for="usoAtr">Valor dos atrasados usado no pagamento (opcional)</label>
           <input type="text" id="usoAtr" inputmode="numeric" value="0,00">
-          <div class="hint">Em branco, segue a regra: o cliente fica com 01 benefício e o resto paga os honorários. Preencha só se foi combinado outro valor.</div>
+          <div class="hint">Em branco, segue a regra: o cliente fica com 01 benefício e o resto paga os honorários. Preencha quando o cliente tem outras rendas e aceita usar mais dos atrasados (ou ficar com outro valor).</div>
         </div>
       </div>
     </div>
@@ -262,13 +262,13 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
 
   <!-- 4. Entrada -->
   <div class="card section" id="secEntrada">
-    <h2><span class="n" id="nEntrada">4</span>Entrada e valor à vista</h2>
+    <h2><span class="n" id="nEntrada">4</span><span id="nEntradaTxt">Entrada</span></h2>
     <label class="check"><input type="checkbox" id="entradaPaga"> <span>A entrada já foi paga no ato da contratação.<br><span class="hint">Se não marcar, a entrada é somada ao que o cliente paga no final.</span></span></label>
     <div class="grid" style="margin-top:16px">
       <div>
-        <label class="f" for="aVista">Dinheiro extra pago à vista pelo cliente (opcional)</label>
+        <label class="f" for="aVista">Valor pago à vista pelo cliente (opcional)</label>
         <input type="text" id="aVista" inputmode="numeric" value="0,00">
-        <div class="hint" id="hintAVista">Valor que o cliente paga do próprio bolso, além do que sai dos atrasados. Abate do saldo e só o restante é parcelado.</div>
+        <div class="hint" id="hintAVista">Se o cliente quiser dar um valor agora, ele abate do saldo e só o restante é parcelado até sair a RPV ou o precatório.</div>
       </div>
     </div>
   </div>
@@ -521,7 +521,7 @@ function renderBeneficioOuRevisao(servico){
   const txtOutros=outros.map(o=>` + ${money(o.valor)} (${o.desc})`).join("");
   const entradaPaga=$("entradaPaga").checked;
   const devido=round(total-(entradaPaga?entrada:0));
-  const aVistaIn=parseCur($("aVista").value);
+  const aVistaIn=judicial?parseCur($("aVista").value):0;
   const usoAtrIn = judicial?0:parseCur($("usoAtr").value);
   const p=planoFinal(devido,atrasados,beneficio,servico==="revisao",aVistaIn,usoAtrIn);
   const avTxt = p.aVista>0?`${money(p.aVista)} à vista`:"";
@@ -755,6 +755,9 @@ function ajustarTela(){
   $("boxPeriodo").classList.toggle("hide",!porPeriodo);
   $("boxValor").classList.toggle("hide",porPeriodo);
   $("usoAtr").closest("div").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
+  // na administrativa o pagamento sai sempre dos atrasados: o campo de dinheiro extra só aparece na judicial
+  $("aVista").closest("div").classList.toggle("hide",!jud);
+  $("nEntradaTxt").textContent = jud?"Entrada e valor à vista":"Entrada";
   $("btn120").classList.toggle("hide",s!=="maternidade");
   const trinta=(s==="maternidade"||s==="doenca");
   $("tituloAtrasados").textContent = s==="revisao"?"Diferenças atrasadas": trinta?"Valores recebidos":"Atrasados";
