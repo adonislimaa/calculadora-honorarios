@@ -234,6 +234,11 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
           <input type="text" id="atrasadosInf" inputmode="numeric" value="0,00">
           <div class="hint">Valor que o INSS pagou, já com a correção, conforme o extrato de pagamento no Meu INSS.</div>
         </div>
+        <div>
+          <label class="f" for="dataPgto">Data do pagamento pelo INSS</label>
+          <input type="date" id="dataPgto">
+          <div class="hint">Aparece no resumo.</div>
+        </div>
       </div>
     </div>
   </div>
@@ -397,6 +402,15 @@ function planoFinal(devido, atrasados, beneficio, revisao=false, aVista=0){
   return {pagoAtrasados:disponivel, clienteFica:reserva, saldo, teto, parcelas, aVista:aVistaUsado, saldoAntes};
 }
 
+function parcelasX(parcelas){
+  const grupos=[];
+  for(const v of parcelas){ const g=grupos[grupos.length-1]; if(g && g.v===v) g.n++; else grupos.push({v,n:1}); }
+  return grupos.map(g=>`${g.n}x ${money(g.v)}`).join(" + ");
+}
+function memoria(linhas,total){
+  return ["Memória de cálculo:", ...linhas.map(([v,r])=>`+ ${money(v)} (${r})`), `= ${money(total)}`].join("\n");
+}
+const SEP="---//---";
 function resumoParcelas(parcelas){
   if(!parcelas.length) return "";
   const grupos=[];
@@ -449,7 +463,8 @@ function hoje(){ const d=new Date(); return `${pad2(d.getDate())}/${pad2(d.getMo
 
 function descPeriodo(at){
   if(at.modo==="periodo") return `estimativa pelo período de ${fmtData(at.ini)} a ${fmtData(at.fim)}${$("com13").checked?", com 13º proporcional":", sem 13º"}, sem correção`;
-  return "valor pago pelo INSS";
+  const d=parseData($("dataPgto").value);
+  return d?`valor pago pelo INSS em ${fmtData(d)}`:"valor pago pelo INSS";
 }
 
 function renderBeneficioOuRevisao(servico){
@@ -589,33 +604,36 @@ function renderBeneficioOuRevisao(servico){
   html+=tabelaAtrasados(at, servico==="revisao"?"Memória das diferenças, mês a mês":"Memória dos atrasados, mês a mês");
   html+=`</div>`;
 
-  // resumo
+  // resumo (formato do Adonis: blocos separados por linha em branco)
   const t=[];
-  t.push(`Cálculo de honorários - ${servico==="revisao"?"Revisão de benefício":"Benefício em geral"}`);
-  if(servico==="revisao") t.push(`Benefício: ${money(parseCur($("revAntigo").value))} passa a ${money(entrada)} (diferença mensal de ${money(beneficio)})`);
-  else t.push(`Valor do benefício: ${money(beneficio)}`);
-  t.push(`Via: ${judicial?"judicial (RPV ou precatório)":"administrativa"}`);
-  if(judicial){
-    t.push(`30% ${dosAtr}: descontados pela Justiça na RPV ou no precatório.`);
-    t.push(`A cobrar do cliente: ${entradaPaga?"":`${money(entrada)} (entrada) + `}${money(quatro)} (${servico==="revisao"?"04 diferenças mensais":"04 benefícios"})${ajusteMin?` + ${money(ajusteMin)} (complemento do mínimo)`:""}${txtOutros} = ${money(devido)}${entradaPaga?` (entrada de ${money(entrada)} paga no ato)`:""}`);
-    if(p.aVista>0) t.push(`Pago à vista pelo cliente: ${money(p.aVista)}.${p.saldo>0?` Restante a parcelar: ${money(p.saldo)}.`:" Quitado, sem parcelas."}`);
-    if(p.parcelas.length) t.push(`Parcelas mensais a partir da implantação: ${resumoParcelas(p.parcelas)}. O saldo que faltar é quitado de uma vez quando sair a RPV ou o precatório.`);
-    if(pagas>0) t.push(`Parcelas pagas: ${pad2(pagas)} (${money(pagoParc)}). Saldo a quitar com a RPV ou o precatório: ${money(saldoJud)}.`);
-  } else {
-  t.push(`${servico==="revisao"?"Diferenças atrasadas":"Atrasados"}: ${money(atrasados)} (${descPeriodo(at)})`);
-  t.push(`Honorários: ${money(entrada)} (entrada${entradaPaga?", paga no ato":""}) + ${money(trinta)} (30% ${dosAtr}) + ${money(quatro)} (${servico==="revisao"?"04 diferenças mensais":"04 benefícios"})${ajusteMin?` + ${money(ajusteMin)} (complemento do mínimo)`:""}${txtOutros} = ${money(total)}`);
-  if(!p.parcelas.length && p.aVista>0){
-    t.push(`Pagamento no final: ${money(p.pagoAtrasados)} com ${osAtr}.${servico==="revisao"?"":` Cliente fica com ${money(p.clienteFica)}.`}`);
-    t.push(`Pago à vista pelo cliente: ${money(p.aVista)}. Quitado, sem parcelas.`);
-  }
-  else if(!p.parcelas.length) t.push(`Pagamento no final: ${money(devido)} de uma vez com ${osAtr}. Cliente fica com ${money(p.clienteFica)}.`);
+  const nomeServ = servico==="revisao"?"Revisão de benefício":"Benefício em geral";
+  t.push(`Cálculo de honorários - ${nomeServ} (via ${judicial?"judicial":"administrativa"})`);
+  if(servico==="revisao") t.push(`Benefício: ${money(parseCur($("revAntigo").value))} passa a ${money(entrada)} (diferença mensal de ${money(beneficio)}).`);
+  else t.push(`Valor do benefício: ${money(beneficio)}.`);
+  const rot4 = servico==="revisao"?"04 diferenças mensais":"04 benefícios";
+  const mem=[[entrada, entradaPaga?"entrada, paga no ato":"entrada"]];
+  if(judicial) t.push(`30% ${dosAtr}: descontados pela Justiça na RPV ou no precatório.`);
   else {
-    t.push(`Pagamento no final: ${money(p.pagoAtrasados)} com ${osAtr}.${servico==="revisao"?" Como o cliente já recebe o benefício, as diferenças vão inteiras para o pagamento.":` Cliente fica com ${money(p.clienteFica)}.`}`);
-    if(p.aVista>0) t.push(`Pago à vista pelo cliente: ${money(p.aVista)}.`);
-    t.push(`Saldo parcelado: ${money(p.saldo)} em ${pad2(p.parcelas.length)} parcelas: ${resumoParcelas(p.parcelas)}.`);
+    t.push(`${servico==="revisao"?"Diferenças atrasadas":"Atrasados"}: ${money(atrasados)} (${descPeriodo(at)}).`);
+    mem.push([trinta, `30% ${dosAtr}`]);
   }
+  mem.push([quatro, rot4]);
+  if(ajusteMin) mem.push([ajusteMin, "complemento do valor mínimo"]);
+  outros.forEach(o=>mem.push([o.valor, o.desc]));
+  t.push(memoria(mem,total));
+  t.push(SEP);
+  const pg=[];
+  if(entradaPaga) pg.push(`Entrada de ${money(entrada)} já paga no ato da contratação.`);
+  if(!judicial){
+    if(p.pagoAtrasados>0) pg.push(`Pago com ${osAtr}: ${money(p.pagoAtrasados)}${servico==="revisao"?" (as diferenças vão inteiras para o pagamento)":` (o cliente fica com ${money(p.clienteFica)})`}.`);
+    else if(atrasados>0 && servico!=="revisao") pg.push(`${OsAtr} (${money(atrasados)}) não chegam a 01 benefício e ficam com o cliente.`);
   }
-  t.push(`Sem êxito, não há cobrança dos 30% nem ${servico==="revisao"?"das 04 diferenças":"dos 04 benefícios"}${entradaPaga?"":", e a entrada deixada para o final não é cobrada"}.`);
+  if(p.aVista>0) pg.push(`Entrada de ${money(p.aVista)}`);
+  if(p.parcelas.length) pg.push(`Restante (${money(p.saldo)}): ${parcelasX(p.parcelas)}${judicial?", por mês a partir da implantação. O que faltar é quitado de uma vez quando sair a RPV ou o precatório.":""}`);
+  else if(p.aVista>0) pg.push("Quitado, sem parcelas.");
+  if(!pg.length) pg.push(`Pago de uma vez com ${osAtr}: ${money(devido)}. O cliente fica com ${money(p.clienteFica)}.`);
+  t.push(pg.join("\n"));
+  if(judicial && pagas>0) t.push(`Já pago: ${pagas} parcela${pagas>1?"s":""} (${money(pagoParc)}).\nFalta pagar: ${money(saldoJud)}.`);
   t.push(`Calculado em ${hoje()}.`);
   html+=blocoCopiar(t.join("\n\n"));
   return html;
@@ -643,9 +661,10 @@ function renderTrintaPorCento(servico){
   if(servico==="doenca") html+=`<div class="note info">Entram no total todos os valores recebidos, inclusive nas prorrogações pedidas pelo escritório. Se houver prorrogação, estenda a data final até a nova data de cessação ou some os valores em "Informar o valor".</div>`;
   if(at.modo==="periodo") html+=`<div class="card section" style="margin-top:16px">${tabelaAtrasados(at,"Memória dos valores e dos honorários, mês a mês",true).replace("<details>","<details open>")}</div>`;
   const t=[`Cálculo de honorários - ${nome}`,
-    `Total recebido: ${money(total)} (${descPeriodo(at)})`,
-    `Honorários: 30% de ${money(total)} = ${money(hon)}, sem entrada.`,
-    `Cliente fica com ${money(fica)}.`,
+    `Total recebido: ${money(total)} (${descPeriodo(at)}).`,
+    `Memória de cálculo:\n${money(total)} x 30% = ${money(hon)}`,
+    SEP,
+    `Honorários de ${money(hon)}, sem entrada.\nO cliente fica com ${money(fica)}.`,
     `Calculado em ${hoje()}.`];
   html+=blocoCopiar(t.join("\n\n"));
   return html;
@@ -789,7 +808,7 @@ $("btn120").addEventListener("click",()=>{
 });
 $("reset").addEventListener("click",()=>{
   ["rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista"].forEach(id=>$(id).value="0,00");
-  $("dataIni").value=""; $("dataFim").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
+  $("dataIni").value=""; $("dataFim").value=""; $("dataPgto").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
   $("com13").checked=true; $("entradaPaga").checked=false; $("curatelaResultado").checked=false;
   document.querySelector('input[name="tipoValor"][value="sm"]').checked=true;
   document.querySelector('input[name="modo"][value="valor"]').checked=true;
