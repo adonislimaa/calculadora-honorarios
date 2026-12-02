@@ -161,18 +161,18 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
     <h2><span class="n">2</span>Valor do benefício</h2>
     <div class="seg" role="radiogroup">
       <label><input type="radio" name="tipoValor" value="sm" checked> 01 salário mínimo</label>
-      <label><input type="radio" name="tipoValor" value="rmi"> Acima do mínimo (RMI)</label>
+      <label><input type="radio" name="tipoValor" value="rmi"> Acima do mínimo</label>
     </div>
     <div class="grid sub hide" id="boxRmi">
       <div>
-        <label class="f" for="rmi">RMI (renda mensal inicial)</label>
-        <input type="text" id="rmi" inputmode="numeric" value="0,00">
-        <div class="hint">Valor usado em todos os meses dos atrasados.</div>
+        <label class="f" for="valorAtual">Valor atual do benefício (MR)</label>
+        <input type="text" id="valorAtual" inputmode="numeric" value="0,00">
+        <div class="hint">Mensalidade reajustada. Base dos 04 benefícios, do benefício que fica com o cliente e do limite das parcelas.</div>
       </div>
       <div>
-        <label class="f" for="valorAtual">Valor atual do benefício</label>
-        <input type="text" id="valorAtual" inputmode="numeric" value="0,00">
-        <div class="hint">Base dos 04 benefícios, do benefício que fica com o cliente e do limite das parcelas. Se ficar zerado, usa a RMI.</div>
+        <label class="f" for="rmi">RMI (renda mensal inicial)</label>
+        <input type="text" id="rmi" inputmode="numeric" value="0,00">
+        <div class="hint">Só para estimar os atrasados pelo período: valor usado em todos os meses.</div>
       </div>
     </div>
   </div>
@@ -489,7 +489,8 @@ function renderBeneficioOuRevisao(servico){
       const rmi=parseCur($("rmi").value);
       beneficio=parseCur($("valorAtual").value)||rmi;
       valorDoMes=()=>rmi;
-      if(rmi<=0) return msg("Informe a RMI do benefício.");
+      if(radio("via")!=="jud" && radio("modo")==="periodo" && rmi<=0) return msg("Informe a RMI do benefício, usada para estimar os atrasados pelo período.");
+      if(beneficio<=0) return msg("Informe o valor atual do benefício (MR).");
     }
     if(beneficio<=0) return msg("Informe o valor do benefício.");
     entrada=sm; quatro=round(4*beneficio);
@@ -752,6 +753,10 @@ function ajustarTela(){
   $("boxRmi").classList.toggle("hide",radio("tipoValor")!=="rmi");
   // valor atual só faz sentido no benefício em geral
   $("valorAtual").closest("div").classList.toggle("hide",s!=="beneficio");
+  // RMI só serve para estimar os atrasados pelo período (não na judicial)
+  const precisaRmi=radio("modo")==="periodo" && !(s==="beneficio" && jud);
+  $("rmi").closest("div").classList.toggle("hide",!precisaRmi);
+  if(s!=="beneficio" && !precisaRmi) $("boxRmi").classList.add("hide");
   const porPeriodo=radio("modo")==="periodo";
   $("boxPeriodo").classList.toggle("hide",!porPeriodo);
   $("boxValor").classList.toggle("hide",porPeriodo);
