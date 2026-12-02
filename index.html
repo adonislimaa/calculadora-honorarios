@@ -219,6 +219,10 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
       </div>
       <div style="margin-top:14px">
         <label class="check"><input type="checkbox" id="com13" checked> <span>Incluir 13º proporcional (abono anual).<br><span class="hint">Desmarcar no BPC/LOAS, que não tem 13º. O INSS às vezes paga o 13º integral: para o valor exato, use "Valor pago pelo INSS".</span></span></label>
+        <div id="box13Pago" class="hide" style="margin-top:12px">
+          <div class="grid" id="campos13"></div>
+          <div class="hint">Preencha só se o INSS já pagou, conforme o Histórico de Créditos (HISCRE). Em branco, usa a estimativa proporcional.</div>
+        </div>
       </div>
     </div>
 
@@ -341,6 +345,29 @@ function smEm(y,m){
 /* ---------- atrasados mês a mês ----------
    Mês completo = 30 dias (valor cheio). Mês parcial = valor / 30 × dias.
    13º: 1/12 por mês com 15 dias ou mais, sobre o valor do último mês do ano no período. */
+/* 13º já pago pelo INSS (HISCRE), por ano */
+const pago13={}; let chave13="";
+function sync13(){
+  const ini=parseData($("dataIni").value), fim=parseData($("dataFim").value);
+  const mostra=radio("modo")==="periodo" && $("com13").checked && ini && fim && cmpData(fim,ini)>=0;
+  $("box13Pago").classList.toggle("hide",!mostra);
+  const anos=[]; if(mostra) for(let y=ini.y;y<=fim.y;y++) anos.push(y);
+  const k=anos.join(",");
+  if(k===chave13) return; chave13=k;
+  $("campos13").innerHTML=anos.map(y=>`<div><label class="f" for="p13_${y}">13º de ${y} pago pelo INSS (opcional)</label><input type="text" id="p13_${y}" inputmode="numeric" value="${pago13[y]?fmtInput(String(Math.round(pago13[y]*100))):"0,00"}"></div>`).join("");
+  anos.forEach(y=>{ const el=$("p13_"+y);
+    el.addEventListener("input",()=>{ el.value=fmtInput(el.value); pago13[y]=parseCur(el.value); render(); });
+    el.addEventListener("focus",()=>{ if(parseCur(el.value)===0) el.select(); });
+  });
+}
+function desc13(at){
+  if(!$("com13").checked) return "sem 13º";
+  const l13=(at.linhas||[]).filter(l=>l.is13);
+  const P=l13.filter(l=>l.pago).map(l=>l.ano), E=l13.filter(l=>!l.pago).map(l=>l.ano);
+  if(!P.length) return "com 13º proporcional";
+  if(!E.length) return `com 13º de ${P.join(" e ")} pago pelo INSS`;
+  return `com 13º de ${P.join(" e ")} pago pelo INSS e proporcional em ${E.join(" e ")}`;
+}
 function calcPeriodo(ini, fim, valorDoMes, com13){
   const linhas=[]; let total=0;
   const anos={};
@@ -365,9 +392,13 @@ function calcPeriodo(ini, fim, valorDoMes, com13){
   if(com13){
     for(const ano of Object.keys(anos)){
       const a=anos[ano];
-      if(a.meses>0){
+      const pg=pago13[ano]||0;
+      if(pg>0){
+        linhas.push({ref:`13º ${ano}`, dias:"pago pelo INSS", base:pg, valor:round(pg), is13:true, pago:true, ano});
+        total+=pg;
+      } else if(a.meses>0){
         const valor=round(a.base*a.meses/12);
-        linhas.push({ref:`13º ${ano}`, dias:`${pad2(a.meses)}/12`, base:a.base, valor, is13:true});
+        linhas.push({ref:`13º ${ano}`, dias:`${pad2(a.meses)}/12`, base:a.base, valor, is13:true, ano});
         total+=valor;
       }
     }
@@ -466,11 +497,11 @@ function blocoCopiar(texto){
 function hoje(){ const d=new Date(); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`; }
 
 function linhaTotal(rotulo,valor,at){
-  if(at.modo==="periodo") return `${rotulo} no período de ${fmtData(at.ini)} a ${fmtData(at.fim)}: ${money(valor)} (estimativa, ${$("com13").checked?"com 13º proporcional":"sem 13º"} e sem correção).`;
+  if(at.modo==="periodo") return `${rotulo} no período de ${fmtData(at.ini)} a ${fmtData(at.fim)}: ${money(valor)} (estimativa sem correção, ${desc13(at)}).`;
   return `${rotulo}: ${money(valor)} (${descPeriodo(at)}).`;
 }
 function descPeriodo(at){
-  if(at.modo==="periodo") return `estimativa pelo período de ${fmtData(at.ini)} a ${fmtData(at.fim)}${$("com13").checked?", com 13º proporcional":", sem 13º"}, sem correção`;
+  if(at.modo==="periodo") return `estimativa pelo período de ${fmtData(at.ini)} a ${fmtData(at.fim)}, ${desc13(at)}, sem correção`;
   const d=parseData($("dataPgto").value);
   return d?`valor pago pelo INSS em ${fmtData(d)}`:"valor pago pelo INSS";
 }
@@ -815,6 +846,7 @@ function ajustarTela(){
 }
 
 function render(){
+  sync13();
   ajustarTela();
   const s=$("servico").value;
   let html;
@@ -874,7 +906,7 @@ $("btn120").addEventListener("click",()=>{
 });
 $("reset").addEventListener("click",()=>{
   ["valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>$(id).value="0,00");
-  $("dataIni").value=""; $("dataFim").value=""; $("dataPgto").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
+  $("dataIni").value=""; $("dataFim").value=""; for(const k in pago13) delete pago13[k]; chave13="-"; $("dataPgto").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
   $("com13").checked=true; $("entradaPaga").checked=false; $("curatelaResultado").checked=false;
   document.querySelector('input[name="tipoValor"][value="sm"]').checked=true;
   document.querySelector('input[name="modo"][value="valor"]').checked=true;
