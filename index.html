@@ -674,11 +674,12 @@ function renderBeneficioOuRevisao(servico){
     else if(atrasados>0 && servico!=="revisao") pg.push(`${OsAtr} (${money(atrasados)}) não chegam a 01 benefício e ficam com o cliente.`);
   }
   if(p.aVista>0) pg.push(judicial?`Entrada de ${money(p.aVista)}`:`Valor extra pago pelo cliente (além ${dosAtr}): ${money(p.aVista)}`);
-  if(p.parcelas.length) pg.push(`Restante (${money(p.saldo)}): ${parcelasX(p.parcelas)}${judicial?", por mês a partir da implantação. O que faltar é quitado de uma vez quando sair a RPV ou o precatório.":""}`);
+  if(p.parcelas.length) pg.push(`Restante (${money(p.saldo)}): ${parcelasX(p.parcelas)}${judicial?", por mês a partir da implantação.":""}`);
   else if(p.aVista>0) pg.push("Quitado, sem parcelas.");
   if(!pg.length) pg.push(`Pago de uma vez com ${osAtr}: ${money(devido)}. O cliente fica com ${money(p.clienteFica)}.`);
   t.push(pg.join("\n"));
   if(judicial && pagas>0) t.push(`Já pago: ${pagas} parcela${pagas>1?"s":""} (${money(pagoParc)}).\nFalta pagar: ${money(saldoJud)}.`);
+  if(judicial && p.parcelas.length && saldoJud>0) t.push("Obs. Quando sair o RPV ou Precatório deverá quitar o saldo faltante de uma vez.");
   t.push(`Calculado em ${hoje()}.`);
   html+=blocoCopiar(t.join("\n\n"));
   return html;
