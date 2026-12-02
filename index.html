@@ -167,12 +167,7 @@ pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.55;b
       <div>
         <label class="f" for="valorAtual">Valor atual do benefício (MR)</label>
         <input type="text" id="valorAtual" inputmode="numeric" value="0,00">
-        <div class="hint">Mensalidade reajustada. Base dos 04 benefícios, do benefício que fica com o cliente e do limite das parcelas.</div>
-      </div>
-      <div>
-        <label class="f" for="rmi">RMI (renda mensal inicial)</label>
-        <input type="text" id="rmi" inputmode="numeric" value="0,00">
-        <div class="hint">Só para estimar os atrasados pelo período: valor usado em todos os meses.</div>
+        <div class="hint">Mensalidade reajustada. É a base do cálculo e, ao estimar os atrasados pelo período, o valor usado em todos os meses.</div>
       </div>
     </div>
   </div>
@@ -486,10 +481,8 @@ function renderBeneficioOuRevisao(servico){
     if(tipo==="sm"){
       beneficio=sm; valorDoMes=smEm;
     } else {
-      const rmi=parseCur($("rmi").value);
-      beneficio=parseCur($("valorAtual").value)||rmi;
-      valorDoMes=()=>rmi;
-      if(radio("via")!=="jud" && radio("modo")==="periodo" && rmi<=0) return msg("Informe a RMI do benefício, usada para estimar os atrasados pelo período.");
+      beneficio=parseCur($("valorAtual").value);
+      valorDoMes=()=>beneficio;
       if(beneficio<=0) return msg("Informe o valor atual do benefício (MR).");
     }
     if(beneficio<=0) return msg("Informe o valor do benefício.");
@@ -571,7 +564,7 @@ function renderBeneficioOuRevisao(servico){
   if(aVistaIn>0 && p.saldoAntes<=0) html+=`<div class="note warn">${OsAtr} já cobrem tudo, então o valor de entrada não foi usado.</div>`;
   else if(aVistaIn>p.aVista) html+=`<div class="note warn">O valor de entrada informado (${money(aVistaIn)}) é maior que o saldo. Foi considerado só o saldo, ${money(p.aVista)}.</div>`;
   if(servico==="beneficio" && radio("tipoValor")==="rmi" && at.modo==="periodo" && at.ini.y<at.fim.y)
-    html+=`<div class="note warn">O período passa de um ano para outro e os reajustes anuais do INSS não estão incluídos: todos os meses usam a RMI. Para o valor exato, use "Valor pago pelo INSS".</div>`;
+    html+=`<div class="note warn">O período passa de um ano para outro e os reajustes anuais do INSS não estão incluídos: todos os meses usam o valor atual do benefício. Para o valor exato, use "Valor pago pelo INSS".</div>`;
 
   // composição
   linhasComp=[
@@ -661,7 +654,7 @@ function renderTrintaPorCento(servico){
   const tipo=radio("tipoValor");
   let valorDoMes, beneficio;
   if(tipo==="sm"){ if(sm<=0) return msg("Preencha o salário mínimo vigente no passo 1."); valorDoMes=smEm; beneficio=sm; }
-  else { const rmi=parseCur($("rmi").value); if(rmi<=0 && radio("modo")==="periodo") return msg("Informe a RMI do benefício."); valorDoMes=()=>rmi; beneficio=rmi; }
+  else { const mr=parseCur($("valorAtual").value); if(mr<=0 && radio("modo")==="periodo") return msg("Informe o valor atual do benefício (MR)."); valorDoMes=()=>mr; beneficio=mr; }
   const at=lerAtrasados(valorDoMes);
   if(at.erro) return msg(at.erro);
   const total=at.total;
@@ -751,12 +744,6 @@ function ajustarTela(){
   $("secEntrada").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   $("secOutros").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   $("boxRmi").classList.toggle("hide",radio("tipoValor")!=="rmi");
-  // valor atual só faz sentido no benefício em geral
-  $("valorAtual").closest("div").classList.toggle("hide",s!=="beneficio");
-  // RMI só serve para estimar os atrasados pelo período (não na judicial)
-  const precisaRmi=radio("modo")==="periodo" && !(s==="beneficio" && jud);
-  $("rmi").closest("div").classList.toggle("hide",!precisaRmi);
-  if(s!=="beneficio" && !precisaRmi) $("boxRmi").classList.add("hide");
   const porPeriodo=radio("modo")==="periodo";
   $("boxPeriodo").classList.toggle("hide",!porPeriodo);
   $("boxValor").classList.toggle("hide",porPeriodo);
@@ -820,7 +807,7 @@ function copiarResumo(){
 /* ---------- eventos ---------- */
 $("addOutro").addEventListener("click",()=>addOutro());
 $("parcPagas").addEventListener("input",()=>{ $("parcPagas").value=onlyDigits($("parcPagas").value).slice(0,3)||""; render(); });
-["smAtual","rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>{
+["smAtual","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>{
   const el=$(id);
   el.addEventListener("input",()=>{ el.value=fmtInput(el.value); render(); });
   el.addEventListener("focus",()=>{ if(parseCur(el.value)===0) el.select(); });
@@ -832,7 +819,7 @@ $("btn120").addEventListener("click",()=>{
   $("dataFim").value=d.toISOString().slice(0,10); render();
 });
 $("reset").addEventListener("click",()=>{
-  ["rmi","valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>$(id).value="0,00");
+  ["valorAtual","revAntigo","revNovo","revMinimo","atrasadosInf","aVista","usoAtr"].forEach(id=>$(id).value="0,00");
   $("dataIni").value=""; $("dataFim").value=""; $("dataPgto").value=""; $("parcPagas").value="0"; $("listaOutros").innerHTML="";
   $("com13").checked=true; $("entradaPaga").checked=false; $("curatelaResultado").checked=false;
   document.querySelector('input[name="tipoValor"][value="sm"]').checked=true;
