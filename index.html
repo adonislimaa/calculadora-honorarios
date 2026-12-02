@@ -679,7 +679,7 @@ function renderBeneficioOuRevisao(servico){
   if(!pg.length) pg.push(`Pago de uma vez com ${osAtr}: ${money(devido)}. O cliente fica com ${money(p.clienteFica)}.`);
   t.push(pg.join("\n"));
   if(judicial && pagas>0) t.push(`Já pago: ${pagas} parcela${pagas>1?"s":""} (${money(pagoParc)}).\nFalta pagar: ${money(saldoJud)}.`);
-  if(judicial && p.parcelas.length && saldoJud>0) t.push("Obs. Quando sair o RPV ou Precatório deverá quitar o saldo faltante de uma vez.");
+  if(judicial && p.parcelas.length && saldoJud>0) t.push("Obs. Quando sair a RPV ou o precatório, deverá quitar o saldo faltante de uma vez.");
   t.push(`Calculado em ${hoje()}.`);
   html+=blocoCopiar(t.join("\n\n"));
   return html;
