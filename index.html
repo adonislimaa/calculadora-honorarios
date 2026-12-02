@@ -465,6 +465,10 @@ function blocoCopiar(texto){
 
 function hoje(){ const d=new Date(); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()}`; }
 
+function linhaTotal(rotulo,valor,at){
+  if(at.modo==="periodo") return `${rotulo} no período de ${fmtData(at.ini)} a ${fmtData(at.fim)}: ${money(valor)} (estimativa, ${$("com13").checked?"com 13º proporcional":"sem 13º"} e sem correção).`;
+  return `${rotulo}: ${money(valor)} (${descPeriodo(at)}).`;
+}
 function descPeriodo(at){
   if(at.modo==="periodo") return `estimativa pelo período de ${fmtData(at.ini)} a ${fmtData(at.fim)}${$("com13").checked?", com 13º proporcional":", sem 13º"}, sem correção`;
   const d=parseData($("dataPgto").value);
@@ -624,7 +628,7 @@ function renderBeneficioOuRevisao(servico){
   const mem=[[entrada, entradaPaga?rotHI+", pagos no ato":rotHI]];
   if(judicial) t.push(`30% ${dosAtr}: descontados pela Justiça na RPV ou no precatório.`);
   else {
-    t.push(`${servico==="revisao"?"Diferenças atrasadas":"Atrasados"}: ${money(atrasados)} (${descPeriodo(at)}).`);
+    t.push(linhaTotal(servico==="revisao"?"Diferenças atrasadas":"Atrasados",atrasados,at));
     mem.push([trinta, `30% ${dosAtr}`]);
   }
   mem.push([quatro, rot4]);
@@ -671,7 +675,7 @@ function renderTrintaPorCento(servico){
   if(servico==="doenca") html+=`<div class="note info">Entram no total todos os valores recebidos, inclusive nas prorrogações pedidas pelo escritório. Se houver prorrogação, estenda a data final até a nova data de cessação ou some os valores em "Informar o valor".</div>`;
   if(at.modo==="periodo") html+=`<div class="card section" style="margin-top:16px">${tabelaAtrasados(at,"Memória dos valores e dos honorários, mês a mês",true).replace("<details>","<details open>")}</div>`;
   const t=[`Cálculo de honorários - ${nome}`,
-    `Total recebido: ${money(total)} (${descPeriodo(at)}).`,
+    linhaTotal("Total do benefício",total,at),
     `Memória de cálculo:\n${money(total)} x 30% = ${money(hon)}`,
     SEP,
     `Honorários de ${money(hon)}, sem entrada.\nO cliente fica com ${money(fica)}.`,
