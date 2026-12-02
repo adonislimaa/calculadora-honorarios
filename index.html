@@ -666,19 +666,61 @@ function renderTrintaPorCento(servico){
   const hon = at.modo==="periodo" ? round(at.linhas.reduce((a,l)=>a+round(l.valor*0.30),0)) : round(total*0.30);
   const fica=round(total-hon);
   const nome = servico==="maternidade"?"Salário-maternidade":"Auxílio-doença";
-  let html=hero("Honorários (30%)",money(hon),"Sem entrada")+`<div class="cards">
+  // auxílio-doença: entrada livre (opcional) + parcelas mensais de até 50% do benefício
+  const parcela = servico==="doenca";
+  let aV=0, saldo=0, teto=0, parcelas=[], pagas=0, pagoParc=0, falta=hon, avIn=0;
+  if(parcela){
+    avIn=parseCur($("aVista").value);
+    aV=round(Math.min(Math.max(avIn,0),hon));
+    saldo=round(hon-aV);
+    teto=Math.floor(beneficio*50)/100;
+    if(saldo>0 && teto<=0) return msg("Informe o valor atual do benefício (MR) para calcular as parcelas.");
+    let resto=saldo;
+    while(resto>0.004 && parcelas.length<600){ const v=round(Math.min(teto,resto)); parcelas.push(v); resto=round(resto-v); }
+    pagas=Math.min(parseInt(onlyDigits($("parcPagas").value)||"0",10),parcelas.length);
+    pagoParc=round(parcelas.slice(0,pagas).reduce((a,v)=>a+v,0));
+    falta=round(hon-aV-pagoParc);
+  }
+  const jaPago=round(aV+pagoParc);
+  const partesPago=[]; if(aV>0) partesPago.push("entrada"); if(pagas>0) partesPago.push(`${pad2(pagas)} parcela${pagas>1?"s":""}`);
+  let html = !parcela ? hero("Honorários (30%)",money(hon),"Sem entrada")
+    : jaPago>0 ? hero("Falta pagar",money(falta),`Honorários de ${money(hon)} · já pago ${money(jaPago)} (${partesPago.join(", ")})`)
+    : hero("Honorários (30%)",money(hon),parcelas.length?`Parcelas mensais de até ${money(teto)} (50% do benefício)`:"");
+  html+=`<div class="cards">
     ${card("Total recebido",money(total))}
     ${card("Honorários",money(hon))}
     ${card("Cliente fica com",money(fica),"ok")}
   </div>`;
   const pres=avisoPrescricao(at); if(pres) html+=`<div class="note warn">${pres}</div>`;
   if(servico==="doenca") html+=`<div class="note info">Entram no total todos os valores recebidos, inclusive nas prorrogações pedidas pelo escritório. Se houver prorrogação, estenda a data final até a nova data de cessação ou some os valores em "Informar o valor".</div>`;
+  if(parcela && avIn>hon) html+=`<div class="note warn">O valor de entrada informado (${money(avIn)}) é maior que os honorários. Foi considerado só ${money(aV)}.</div>`;
+  if(parcela && parcelas.length){
+    const rest=parcelas.length-pagas;
+    html+=`<div class="card section" style="margin-top:16px"><h3 style="margin-top:0">Parcelamento</h3>
+      ${aV>0?`<div class="note ok">O cliente dá ${money(aV)} de entrada. O restante, ${money(saldo)}, vai para as parcelas mensais.</div>`:""}
+      <table><thead><tr><th>Parcela</th><th>Situação</th><th class="r">Valor</th></tr></thead><tbody>
+      ${parcelas.map((v,i)=>`<tr${i<pagas?' style="opacity:.55"':''}><td>${pad2(i+1)}ª parcela</td><td>${i<pagas?"Paga":"A pagar"}</td><td class="r">${money(v)}</td></tr>`).join("")}
+      ${pagas>0?`<tr><td colspan="2"><strong>Já pago</strong> (${pad2(pagas)} parcela${pagas>1?"s":""})</td><td class="r"><strong>${money(pagoParc)}</strong></td></tr>`:""}
+      ${pagas>0&&rest>0?`<tr class="tot"><td colspan="2">Falta pagar (${pad2(rest)} parcela${rest>1?"s":""})</td><td class="r">${money(falta)}</td></tr>`:""}
+      </tbody></table></div>`;
+  } else if(parcela && aV>0) html+=`<div class="note ok">O cliente paga ${money(aV)} de entrada e quita tudo, sem parcelas.</div>`;
   if(at.modo==="periodo") html+=`<div class="card section" style="margin-top:16px">${tabelaAtrasados(at,"Memória dos valores e dos honorários, mês a mês",true).replace("<details>","<details open>")}</div>`;
+  let pg;
+  if(!parcela) pg=`Honorários de ${money(hon)}, sem entrada.\nO cliente fica com ${money(fica)}.`;
+  else {
+    const l=[`Honorários de ${money(hon)}.`];
+    if(aV>0) l.push(`Entrada de ${money(aV)}.`);
+    if(parcelas.length) l.push(`${aV>0?`Restante (${money(saldo)})`:"Parcelamento"}: ${parcelasX(parcelas)}.`);
+    else if(aV>0) l.push("Quitado, sem parcelas.");
+    l.push(`O cliente fica com ${money(fica)}.`);
+    pg=l.join("\n");
+    if(pagas>0) pg+=`\n\nJá pago: ${pagas} parcela${pagas>1?"s":""} (${money(pagoParc)}).\nFalta pagar: ${money(falta)}.`;
+  }
   const t=[`Cálculo de honorários - ${nome}`,
     linhaTotal("Total do benefício",total,at),
     `Memória de cálculo:\n${money(total)} x 30% = ${money(hon)}`,
     SEP,
-    `Honorários de ${money(hon)}, sem entrada.\nO cliente fica com ${money(fica)}.`,
+    pg,
     `Calculado em ${hoje()}.`];
   html+=blocoCopiar(t.join("\n\n"));
   return html;
@@ -745,7 +787,13 @@ function ajustarTela(){
   $("secAtrasados").classList.toggle("hide",fixo||jud);
   $("secJud").classList.toggle("hide",!jud);
   $("nEntrada").textContent = "4";
-  $("secEntrada").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
+  const doenca=s==="doenca";
+  $("secEntrada").classList.toggle("hide",!(s==="beneficio"||s==="revisao"||doenca));
+  $("entradaPaga").closest("label").classList.toggle("hide",doenca);
+  // no auxílio-doença, "Parcelas já pagas" fica junto da entrada (passo 4)
+  const boxPagas=$("parcPagas").closest("div");
+  if(doenca && boxPagas.parentNode!==$("aVista").closest(".grid")) $("aVista").closest(".grid").appendChild(boxPagas);
+  if(!doenca && boxPagas.parentNode!==$("secJud").querySelector(".grid")) $("secJud").querySelector(".grid").appendChild(boxPagas);
   $("secOutros").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   $("boxRmi").classList.toggle("hide",radio("tipoValor")!=="rmi");
   const porPeriodo=radio("modo")==="periodo";
@@ -753,8 +801,10 @@ function ajustarTela(){
   $("boxValor").classList.toggle("hide",porPeriodo);
   $("usoAtr").closest("div").classList.toggle("hide",!(s==="beneficio"||s==="revisao"));
   // na administrativa o pagamento sai sempre dos atrasados: o campo de dinheiro extra só aparece na judicial
-  $("aVista").closest("div").classList.toggle("hide",!jud);
-  $("nEntradaTxt").textContent = jud?"Honorários iniciais e entrada":"Honorários iniciais";
+  $("aVista").closest("div").classList.toggle("hide",!(jud||doenca));
+  $("nEntradaTxt").textContent = doenca?"Entrada e parcelamento": jud?"Honorários iniciais e entrada":"Honorários iniciais";
+  $("hintAVista").textContent = doenca?"Valor combinado livremente com o cliente. O restante é parcelado em parcelas mensais de até 50% do benefício.":"Se o cliente quiser dar um valor agora, ele abate do saldo e só o restante é parcelado até sair a RPV ou o precatório.";
+  $("parcPagas").nextElementSibling.textContent = doenca?"Informe quantas parcelas o cliente já pagou para ver quanto falta.":"Quando sair a RPV ou o precatório, informe quantas parcelas o cliente já pagou para ver o saldo a quitar.";
   $("btn120").classList.toggle("hide",s!=="maternidade");
   const trinta=(s==="maternidade"||s==="doenca");
   $("tituloAtrasados").textContent = s==="revisao"?"Diferenças atrasadas": trinta?"Valores recebidos":"Atrasados";
